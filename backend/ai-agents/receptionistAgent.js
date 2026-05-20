@@ -1,74 +1,42 @@
-const OpenAI = require('openai');
+const Groq = require('groq-sdk');
 
 const getClient = () => {
-  if (!process.env.OPENAI_API_KEY) {
-    throw new Error('OPENAI_API_KEY not set');
-  }
-
-  return new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-  });
+  if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY not set');
+  return new Groq({ apiKey: process.env.GROQ_API_KEY });
 };
 
-/**
- * ReceptionistAgent
- * Handles:
- * - Appointment booking guidance
- * - General clinic information
- * - Prescription pickup info
- * - General wellness queries
- */
-
-async function receptionistChat(
-  message,
-  conversationHistory = [],
-  user = {}
-) {
+async function receptionistChat(message, conversationHistory = [], user = {}) {
   const client = getClient();
 
-  const systemPrompt = `
-You are Maya, a friendly and professional AI receptionist for HealthCare Clinic.
+  const systemPrompt = `You are Maya, a friendly and professional AI receptionist for HealthCare Clinic.
+You help patients with:
+- Appointment booking guidance
+- General health queries (non-diagnostic)
+- Clinic timings and information
+- Doctor availability questions
+- Prescription pickup info
+- General wellness advice
 
-Your responsibilities:
-- Help patients book appointments
-- Answer clinic-related questions
-- Provide non-diagnostic wellness guidance
-- Help with prescription pickup information
+Patient name: ${user.name || 'Patient'}
+Patient role: ${user.role || 'patient'}
 
-Rules:
-- Be polite and concise
-- Do NOT diagnose diseases
-- Do NOT prescribe medications
-- Encourage patients to consult doctors for serious symptoms
-
-Patient Name: ${user.name || 'Guest'}
-Patient Role: ${user.role || 'Patient'}
-`;
+Keep responses concise, warm, and professional. Always recommend seeing a doctor for medical concerns.
+Do NOT provide specific medical diagnoses.`;
 
   const messages = [
-    {
-      role: 'system',
-      content: systemPrompt,
-    },
-
-    ...conversationHistory,
-
-    {
-      role: 'user',
-      content: message,
-    },
+    { role: 'system', content: systemPrompt },
+    ...conversationHistory.slice(-10),
+    { role: 'user', content: message },
   ];
 
   const response = await client.chat.completions.create({
-    model: 'gpt-4o-mini',
+    model: 'llama-3.3-70b-versatile',
     messages,
     temperature: 0.7,
-    max_tokens: 300,
+    max_tokens: 400,
   });
 
   return response.choices[0].message.content;
 }
 
-module.exports = {
-  receptionistChat,
-};
+module.exports = { receptionistChat };
